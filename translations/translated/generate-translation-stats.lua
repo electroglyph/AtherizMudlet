@@ -22,11 +22,23 @@
  ############################################################################
 ]]
 
+local function writeStats(data)
+  local existing = io.open("translation-stats.json", "rb")
+  if existing then
+    local previous = existing:read("*a")
+    existing:close()
+    if previous == data then return end
+  end
+
+  local output = assert(io.open("translation-stats.json", "wb"))
+  assert(output:write(data))
+  assert(output:close())
+end
+
 local status, result = pcall(require, 'yajl')
 if not status then
   print("warning: lua-yajl not available - translation statistics in settings won't be shown.\nError loading yajl was: ".. result)
-  io.output("translation-stats.json")
-  io.write("{}")
+  writeStats("{}")
 
   return
 end
@@ -155,5 +167,4 @@ for _, stat in ipairs(stats) do
   }
 end
 
-io.output("translation-stats.json")
-io.write(yajl.to_string(serialise_stats))
+writeStats(yajl.to_string(serialise_stats))

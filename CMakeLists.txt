@@ -160,9 +160,16 @@ else()
     set(BUILD_VALUE "-dev-${GIT_SHA1}")
 endif()
 
-# Write to app-build.txt and set APP_BUILD
-file(WRITE ${CMAKE_SOURCE_DIR}/src/app-build.txt "${BUILD_VALUE}")
-message(STATUS "Value written to app-build.txt file: ${BUILD_VALUE}")
+# Keep the resource's timestamp stable when the build ID has not changed.
+set(app_build_file "${CMAKE_SOURCE_DIR}/src/app-build.txt")
+set(previous_build_value "")
+if(EXISTS "${app_build_file}")
+  file(READ "${app_build_file}" previous_build_value)
+endif()
+if(NOT EXISTS "${app_build_file}" OR NOT previous_build_value STREQUAL BUILD_VALUE)
+  file(WRITE "${app_build_file}" "${BUILD_VALUE}")
+endif()
+message(STATUS "Value in app-build.txt: ${BUILD_VALUE}")
 set(APP_BUILD ${BUILD_VALUE} CACHE STRING "Auto-set during CMake run. Do not alter manually." FORCE)
 
 set(LIB_MUDLET_TARGET "mudlet_core")
