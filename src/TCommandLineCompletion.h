@@ -44,7 +44,8 @@ public:
     // of recent, the main console's buffer, and suggestions, less blacklist, the most recently seen first, stopping at
     // either end; Shift+Tab is !forward. line is read as a cycle starts, after an edit or reset(). Nullopt when there is
     // nothing to complete.
-    std::optional<TabCompletion> tabComplete(const QString& line, bool forward, TBuffer& recent, const QSet<QString>& suggestions, const QSet<QString>& blacklist);
+    std::optional<TabCompletion>
+    tabComplete(const QString& line, bool forward, TBuffer& recent, const QSet<QString>& suggestions, const QSet<QString>& blacklist, const QStringList& commandVerbs = {});
     // What the line shows, once set to what was completed: the next edit is told against it
     void setShownLine(const QString& line) { mShownLine = line; }
     const QString& shownLine() const { return mShownLine; }

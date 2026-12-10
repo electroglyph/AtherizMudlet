@@ -31,7 +31,7 @@
 // need only type the first letters of a complicated name. Each further Tab or Shift+Tab moves through the others,
 // and Escape leaves the cycle.
 std::optional<TCommandLineCompletion::TabCompletion>
-TCommandLineCompletion::tabComplete(const QString& line, const bool forward, TBuffer& recent, const QSet<QString>& suggestions, const QSet<QString>& blacklist)
+TCommandLineCompletion::tabComplete(const QString& line, const bool forward, TBuffer& recent, const QSet<QString>& suggestions, const QSet<QString>& blacklist, const QStringList& commandVerbs)
 {
     if ((mTabCount < 0) || (mUserKeptOnTyping)) {
         mTabTyped = line;
@@ -78,6 +78,14 @@ TCommandLineCompletion::tabComplete(const QString& line, const bool forward, TBu
     for (const QString& word : suggestions) {
         if (word.contains(suggestion)) {
             candidates.append(word);
+        }
+    }
+
+    if (!commandVerbs.isEmpty() && QStringView(mTabTyped).left(typePosition).trimmed().isEmpty()) {
+        for (auto it = commandVerbs.crbegin(); it != commandVerbs.crend(); ++it) {
+            if (it->size() > lastWord.size() && it->startsWith(lastWord, Qt::CaseInsensitive)) {
+                candidates.append(*it);
+            }
         }
     }
 

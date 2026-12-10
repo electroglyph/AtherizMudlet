@@ -20,6 +20,50 @@ class AtherizMapTerminalTest : public QObject
 
 private slots:
 #ifndef ATHERIZ_STANDALONE_TEST
+    void telnetCompletionUsesServerVerbsOnlyAtTheStartOfTheLine()
+    {
+        if (TestProfile::Session::configCannotBeRedirected()) {
+            QSKIP(TestProfile::Session::configCannotBeRedirectedReason());
+        }
+        TestProfile::Session profile;
+        QVERIFY2(profile.start(qsl("Atheriz-completion-test")), qPrintable(profile.why()));
+        auto* host = profile.host();
+        auto* server = profile.server();
+        TCommandLine* line = host->mainConsoleView()->mpCommandLine;
+        QVERIFY(line);
+        host->mEnableGMCP = true;
+        server->sendRaw(QByteArray::fromHex("fffbc9"));
+        QTRY_VERIFY(server->receivedSoFar().contains("Atheriz.Commands 1"));
+
+        const auto sendList = [server](const QByteArray& names) {
+            server->sendRaw(QByteArray::fromHex("fffac9") + "Atheriz.Commands.List " + names + QByteArray::fromHex("fff0"));
+        };
+        const auto complete = [line](const QString& text) {
+            QTest::keyClick(line, Qt::Key_Escape);
+            line->setPlainText(text);
+            line->moveCursor(QTextCursor::End);
+            QTest::keyClick(line, Qt::Key_Tab);
+            return line->toPlainText();
+        };
+
+        sendList(R"(["zzverbfirst","zzverbsecond","bad word"])");
+        QTRY_COMPARE(host->mTelnet.commandCompletions(), QStringList({qsl("zzverbfirst"), qsl("zzverbsecond")}));
+        QCOMPARE(complete(qsl("  ZZVERB")), qsl("  zzverbfirst"));
+        QTest::keyClick(line, Qt::Key_Tab);
+        QCOMPARE(line->toPlainText(), qsl("  zzverbsecond"));
+        QCOMPARE(complete(qsl("say zzverb")), qsl("say zzverb"));
+        QVERIFY(host->mLuaInterpreter.compileAndExecuteScript(qsl("addCmdLineSuggestion('main', 'zzverbpackage')")));
+        QCOMPARE(complete(qsl("say zzverb")), qsl("say zzverbpackage"));
+        QVERIFY(!server->receivedSoFar().contains("zzverb"));
+
+        sendList(R"(["zzverbnew"])");
+        QTRY_COMPARE(host->mTelnet.commandCompletions(), QStringList({qsl("zzverbnew")}));
+        QCOMPARE(complete(qsl("zzverb")), qsl("zzverbnew"));
+        server->sendRaw(QByteArray::fromHex("fffcc9"));
+        QTRY_VERIFY(host->mTelnet.commandCompletions().isEmpty());
+        QCOMPARE(complete(qsl("zzverb")), qsl("zzverbpackage"));
+    }
+
     void telnetServerChoosesWhichCommandsStayOutOfTranscriptAndHistory()
     {
         if (TestProfile::Session::configCannotBeRedirected()) {

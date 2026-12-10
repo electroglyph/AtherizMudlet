@@ -2,6 +2,16 @@
 
 This changelog tracks changes made in the AtherizMudlet fork.
 
+## 5.2.2 (2026-12-10)
+
+### Added
+
+- Tab completes the first word of a command using suggestions from Atheriz server 0.59.0.2 or newer over GMCP. Existing argument completion still works.
+
+### Fixed
+
+- Skip recompiling Qt resources and relinking when the build ID and translations are unchanged.
+
 ## 5.2.1 (2026-12-10)
 
 ### Fixed

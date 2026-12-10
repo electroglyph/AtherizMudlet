@@ -265,6 +265,7 @@ public:
     void trackMXPElementDetection(const std::string&);
     void sendDiscordHello();
     void sendDiscordGet();
+    const QStringList& commandCompletions() const { return mCommandCompletions; }
     bool hasHiddenEchoCommands() const { return enableGMCP && !mHiddenEchoCommands.isEmpty(); }
     bool hidesCommandEcho(const QString& command) const { return mHiddenEchoCommands.contains(command.toCaseFolded()); }
     void sendAtherizMap(const QByteArray& suffix, const QJsonObject& payload);
@@ -797,6 +798,7 @@ private:
     bool enableGMCP = false;
     bool mAtherizMapActive = false;
     QSet<QString> mHiddenEchoCommands;
+    QStringList mCommandCompletions;
     bool enableMSSP = false;
     bool enableMSDP = false;
     bool enableMSP = false;

@@ -1518,7 +1518,9 @@ void TCommandLine::enterCommand(QKeyEvent* event)
 
 void TCommandLine::handleTabCompletion(bool direction)
 {
-    const auto completion = mCompletion.tabComplete(toPlainText(), direction, mpHost->mainConsoleView()->buffer, commandLineSuggestions, tabCompleteBlacklist);
+    const QStringList noVerbs;
+    const auto& commandVerbs = mType == enums::MainCommandLine ? mpHost->mTelnet.commandCompletions() : noVerbs;
+    const auto completion = mCompletion.tabComplete(toPlainText(), direction, mpHost->mainConsoleView()->buffer, commandLineSuggestions, tabCompleteBlacklist, commandVerbs);
     if (!completion) {
         return;
     }

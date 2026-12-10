@@ -299,6 +299,7 @@ void cTelnet::reset()
     enableCHARSET = false;
     enableATCP = false;
     mHiddenEchoCommands.clear();
+    mCommandCompletions.clear();
     enableGMCP = false;
     enableMSSP = false;
     enableMSDP = false;
@@ -4148,6 +4149,7 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
                 }
 
                 mHiddenEchoCommands.clear();
+                mCommandCompletions.clear();
                 enableGMCP = false;
                 break;
             }
@@ -4174,7 +4176,7 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
                     supportsList += R"(, "External.Discord 1")";
                 }
                 if (mpHost->hasConsoleView()) {
-                    supportsList += R"(, "Atheriz.Map 1", "Atheriz.CommandEcho 1")";
+                    supportsList += R"(, "Atheriz.Map 1", "Atheriz.CommandEcho 1", "Atheriz.Commands 1")";
                 }
                 supportsList += R"(, "Client.Media 2", "Char.Login 2"])";
                 output += supportsList;
@@ -4396,6 +4398,7 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
                 emit signal_atherizMap(qsl("Disable"), QJsonObject());
                 mAtherizMapActive = false;
                 mHiddenEchoCommands.clear();
+                mCommandCompletions.clear();
                 enableGMCP = false;
                 raiseProtocolEvent("sysProtocolDisabled", "GMCP");
             }
@@ -4576,6 +4579,7 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
                 }
 
                 mHiddenEchoCommands.clear();
+                mCommandCompletions.clear();
                 enableGMCP = false;
             }
             break;
@@ -4735,6 +4739,7 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
             emit signal_atherizMap(qsl("Disable"), QJsonObject());
             mAtherizMapActive = false;
             mHiddenEchoCommands.clear();
+            mCommandCompletions.clear();
             enableGMCP = false;
             raiseProtocolEvent("sysProtocolDisabled", "GMCP");
         }
@@ -5552,6 +5557,23 @@ void cTelnet::setGMCPVariables(QByteArrayView msg)
         }
     }
 
+    if (enableGMCP && packageMessage == qsl("Atheriz.Commands.List")) {
+        const auto payload = QJsonDocument::fromJson(data);
+        if (payload.isArray()) {
+            static const QRegularExpression verb(qsl(R"(\A\w{1,64}\z)"), QRegularExpression::UseUnicodePropertiesOption);
+            QStringList commands;
+            for (const auto& value : payload.array()) {
+                const QString name = value.toString();
+                if (verb.match(name).hasMatch()) {
+                    commands.append(name);
+                    if (commands.size() == 2048) {
+                        break;
+                    }
+                }
+            }
+            mCommandCompletions = std::move(commands);
+        }
+    }
     if (enableGMCP && packageMessage == qsl("Atheriz.CommandEcho.Hide")) {
         const auto payload = QJsonDocument::fromJson(data);
         if (payload.isArray()) {
