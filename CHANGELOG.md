@@ -2,6 +2,12 @@
 
 This changelog tracks changes made in the AtherizMudlet fork.
 
+## 5.2.5 (2026-12-10)
+
+### Changed
+
+- Speed up Atheriz map redraws by reusing glyph outlines between repaints.
+
 ## 5.2.4 (2026-12-10)
 
 ### Fixed

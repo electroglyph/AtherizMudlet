@@ -1,10 +1,13 @@
 #pragma once
 
+#include <QCache>
 #include <QJsonObject>
+#include <QPainterPath>
 #include <QSize>
 #include <QWidget>
 
 #include <functional>
+#include <optional>
 
 class TAtherizMap : public QWidget
 {
@@ -26,6 +29,8 @@ private:
     void updateVisibility();
     QSize cellSize() const;
     QSize gridSize() const;
+    QCache<QString, std::optional<QPainterPath>> mOutlines{512};
+    QCache<QString, std::optional<QPainterPath>> mBoldOutlines{512};
     QJsonObject mFrame;
     QJsonObject mPending;
     QSize mReportedSize;

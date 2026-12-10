@@ -483,10 +483,13 @@ void TAtherizMap::resizeEvent(QResizeEvent* event)
 void TAtherizMap::changeEvent(QEvent* event)
 {
     QWidget::changeEvent(event);
-    if (event->type() == QEvent::FontChange)
+    if (event->type() == QEvent::FontChange) {
+        mOutlines.clear();
+        mBoldOutlines.clear();
         QTimer::singleShot(0, this, [this] {
             reportSize();
         });
+    }
 }
 
 void TAtherizMap::reportSize(bool force)
@@ -621,8 +624,6 @@ void TAtherizMap::paintEvent(QPaintEvent*)
     QPainterPathStroker embolden;
     embolden.setWidth(outlineSize / 24.0);
     embolden.setJoinStyle(Qt::MiterJoin);
-    QHash<QString, std::optional<QPainterPath>> outlines;
-    QHash<QString, std::optional<QPainterPath>> boldOutlines;
 
     const auto toDevice = painter.deviceTransform();
     const auto fromDevice = toDevice.inverted();
@@ -633,9 +634,9 @@ void TAtherizMap::paintEvent(QPaintEvent*)
     painter.setRenderHint(QPainter::Antialiasing);
 
     const auto paintGlyph = [&](const QString& text, const QColor& color, const QRectF& cell, int columns, bool isBold) {
-        auto& cache = isBold ? boldOutlines : outlines;
-        auto path = cache.constFind(text);
-        if (path == cache.cend()) {
+        auto& cache = isBold ? mBoldOutlines : mOutlines;
+        auto* path = cache.object(text);
+        if (!path) {
             std::optional<QPainterPath> outline;
             const auto glyphs = face.glyphIndexesForString(text);
             if (useOutlines && !glyphs.isEmpty() && !glyphs.contains(0)) {
@@ -650,7 +651,8 @@ void TAtherizMap::paintEvent(QPaintEvent*)
                 if (isBold)
                     *outline = outline->united(embolden.createStroke(*outline));
             }
-            path = cache.insert(text, outline);
+            path = new std::optional<QPainterPath>(std::move(outline));
+            cache.insert(text, path);
         }
         if (*path) {
             const QTransform transform(cell.width() / (columns * outlineSize), 0, 0, cell.height() / outlineSize, cell.x(), cell.y());
