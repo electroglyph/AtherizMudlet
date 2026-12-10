@@ -1,0 +1,30 @@
+# AtherizMudlet changelog
+
+This changelog tracks changes made in the AtherizMudlet fork.
+
+## 5.2.0 (2026-12-10)
+
+### Added
+
+- A native, output-only Atheriz map terminal beside the game transcript. Drag the vertical divider to resize both panes. Mudlet remembers the divider position per profile, and the command line stays below both panes.
+- `Atheriz.Map 1` support over the existing Telnet GMCP connection. The client receives map frames, player positions, legends, and highlights, and reports the map pane’s dimensions and screen reader state. The pane follows the game’s `map` toggle and hides in screen reader mode. Map GMCP messages remain available to Lua scripts.
+- ANSI-colored terrain, layered room and player glyphs, persistent map highlights, and an area legend. The map centers small frames and crops larger ones around the player. The bundled Kreative Square font includes its Open Font License.
+- Functional tests for Telnet negotiation, fragmented GMCP frames, Lua delivery, divider dragging and persistence, overlay replacement, highlight persistence during movement, and screen reader mode.
+
+### Changed
+
+- Renamed the desktop application to AtherizMudlet. The executable is still called `mudlet`.
+
+### Fixed
+
+- Matched the web client’s marker palette, default foreground colors after ANSI resets, and color ordering for overlapping legend entries. Marker symbols that contain multiple Unicode code points fall back to `?`. Added a rendering regression test.
+
+### Development
+
+- Documented the fork’s features and connection requirements in the README.
+- Added a local, ignored `build.sh` that builds the Linux executable at `build/mudlet`. Build output and the local `atheriz.md` plan are ignored.
+- Removed the fork’s AI-assisted commit trailer and sign-off requirements from the contributor instructions.
+
+### Server compatibility
+
+- Atheriz server 0.59.0.0 suppresses local echo for Telnet login commands, including `connect`, using standard Telnet ECHO negotiation. Normal command echo resumes after login.

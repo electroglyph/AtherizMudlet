@@ -20,7 +20,7 @@
    <enum>Qt::PreventContextMenu</enum>
   </property>
   <property name="windowTitle">
-   <string>About Mudlet</string>
+   <string>About AtherizMudlet</string>
   </property>
   <property name="windowIcon">
    <iconset resource="../mudlet.qrc">

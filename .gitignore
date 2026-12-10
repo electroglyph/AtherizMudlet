@@ -1,4 +1,5 @@
 /build*
+/build.sh
 /atheriz.md
 *.pro.user
 Makefile

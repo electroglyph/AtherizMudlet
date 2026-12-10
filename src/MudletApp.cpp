@@ -1278,7 +1278,7 @@ const QString& MudletApp::buildSuffix()
 
 const QString& MudletApp::scmVersion()
 {
-    static const QString version = qsl("Mudlet ") + QString(APP_VERSION) + buildSuffix();
+    static const QString version = qsl("AtherizMudlet ") + QString(APP_VERSION) + buildSuffix();
     return version;
 }
 

@@ -1786,8 +1786,8 @@ void mudlet::init()
 #endif
 
     mpActionAbout = new QAction(tr("About"), this);
-    //: Tooltip for About Mudlet sub-menu item and main toolbar button (or menu item if an update has changed that control to have a popup menu instead) (Used in multiple places - please ensure all have the same translation).
-    mpActionAbout->setToolTip(utils::richText(tr("About Mudlet version, creators, and license.")));
+    //: Tooltip for About AtherizMudlet sub-menu item and main toolbar button (or menu item if an update has changed that control to have a popup menu instead) (Used in multiple places - please ensure all have the same translation).
+    mpActionAbout->setToolTip(utils::richText(tr("About AtherizMudlet version, creators, and license.")));
     mpMainToolBar->addAction(mpActionAbout);
     mpActionAbout->setObjectName(qsl("about_action"));
     mpMainToolBar->widgetForAction(mpActionAbout)->setObjectName(mpActionAbout->objectName());
@@ -8065,7 +8065,7 @@ bool mudlet::ensureEdbeeTheme(const QString& themeName, const QString& themeFile
     return edbee::Edbee::instance()->themeManager()->theme(themeName) || loadEdbeeTheme(themeName, themeFile);
 }
 
-// Removes the normal click to activate "About Mudlet" action and moves it to a new menu, which is returned for the
+// Removes the normal click to activate "About AtherizMudlet" action and moves it to a new menu, which is returned for the
 // caller to add its own item to. Means to turn-off the hard coded popup delay in QActions provided by:
 // https://stackoverflow.com/a/30126063/4805858
 QMenu* mudlet::replaceAboutWithUpdateButton(const QString& toolTip)
@@ -8083,10 +8083,10 @@ QMenu* mudlet::replaceAboutWithUpdateButton(const QString& toolTip)
         mpActionAbout->setIcon(QIcon());
     }
     /*:
-    Tooltip for About Mudlet sub-menu item and main toolbar button (or menu item if an update has changed that control to have a popup menu instead) (Used in multiple places -
+    Tooltip for About AtherizMudlet sub-menu item and main toolbar button (or menu item if an update has changed that control to have a popup menu instead) (Used in multiple places -
     please ensure all have the same translation).
     */
-    mpActionAbout->setToolTip(utils::richText(tr("About Mudlet version, creators, and license.")));
+    mpActionAbout->setToolTip(utils::richText(tr("About AtherizMudlet version, creators, and license.")));
 
     // Create a new button (QActions actually turn into QToolButtons when they
     // are placed on a QToolBar - but we need to generate one ourselves so we
@@ -8127,8 +8127,8 @@ void mudlet::slot_newVersionInstalled(const QString& version)
     Tooltip of the main toolbar's About button once the system's package manager has installed a newer Mudlet while this one runs.
     %1 is the installed version, %2 the running one, e.g. 5.1.0 and 5.0.2
     */
-    QMenu* pUpdateMenu = replaceAboutWithUpdateButton(tr("<p>About Mudlet</p>"
-                                                         "<p><i>Mudlet %1 has been installed; this is still %2.</i></p>")
+    QMenu* pUpdateMenu = replaceAboutWithUpdateButton(tr("<p>About AtherizMudlet</p>"
+                                                         "<p><i>AtherizMudlet %1 has been installed; this is still %2.</i></p>")
                                                               .arg(version, QString(APP_VERSION) + MudletApp::buildSuffix()));
     //: Menu item shown once the system's package manager has installed a newer Mudlet while this one runs; choosing it closes Mudlet and starts the new one
     const QString restartText = tr("Update installed - restart to apply");
@@ -8199,10 +8199,10 @@ void mudlet::slot_reportIssue()
 void mudlet::slot_updateAvailable(const int updateCount)
 {
     /*:
-    This is the tooltip text for the 'About' Mudlet main toolbar button when it has been changed by adding a menu which now contains the original 'About Mudlet' action
+    This is the tooltip text for the 'About' Mudlet main toolbar button when it has been changed by adding a menu which now contains the original 'About AtherizMudlet' action
     and a new one to access the manual update process
     */
-    QMenu* pUpdateMenu = replaceAboutWithUpdateButton(tr("<p>About Mudlet</p>"
+    QMenu* pUpdateMenu = replaceAboutWithUpdateButton(tr("<p>About AtherizMudlet</p>"
                                                          "<p><i>%n update(s) is/are now available!</i><p>",
                                                          // Intentional comment
                                                          nullptr,

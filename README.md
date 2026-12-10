@@ -1,6 +1,6 @@
-## Atheriz edition
+## AtherizMudlet
 
-This edition of Mudlet adds a native map terminal to the right of the game transcript when you connect to a compatible Atheriz server. Drag the vertical divider to resize both panes. Mudlet remembers the split for each profile, and the command line stays below both panes.
+AtherizMudlet adds a native map terminal to the right of the game transcript when you connect to a compatible Atheriz server. Drag the vertical divider to resize both panes. The app remembers the split for each profile, and the command line stays below both panes.
 
 The map uses the Atheriz web client's Kreative Square font and layered glyphs, so room and player markers can appear over coloured terrain. The pane also shows the area legend and follows the game's `map` toggle.
 

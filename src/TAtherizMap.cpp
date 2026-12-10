@@ -57,11 +57,15 @@ int columns(char32_t c)
                    : 1;
 }
 
-QColor indexedColor(int i)
+enum class Palette { Terrain, Symbol };
+
+QColor indexedColor(int i, Palette palette)
 {
     static const QRgb basic[] = {0x2e3436, 0xcc0000, 0x4e9a06, 0xc4a000, 0x3465a4, 0x75507b, 0x06989a, 0xd3d7cf, 0x555753, 0xef2929, 0x8ae234, 0xfce94f, 0x729fcf, 0xad7fa8, 0x34e2e2, 0xeeeeec};
+    // The web client decodes marker colors before drawing them over the terminal palette.
+    static const QRgb symbol[] = {0x000000, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0xc0c0c0, 0x808080, 0xff0000, 0x00ff00, 0xffff00, 0x0000ff, 0xff00ff, 0x00ffff, 0xffffff};
     if (i < 16)
-        return QColor::fromRgb(basic[i]);
+        return QColor::fromRgb(palette == Palette::Symbol ? symbol[i] : basic[i]);
     if (i >= 232) {
         const int shade = 8 + (i - 232) * 10;
         return QColor(shade, shade, shade);
@@ -73,7 +77,7 @@ QColor indexedColor(int i)
     return QColor(channel(i / 36), channel(i / 6 % 6), channel(i % 6));
 }
 
-void applySgr(Glyph& style, const QString& params)
+void applySgr(Glyph& style, const QString& params, Palette palette)
 {
     const auto fields = params.split(u';');
     for (qsizetype i = 0; i < fields.size(); ++i) {
@@ -87,21 +91,24 @@ void applySgr(Glyph& style, const QString& params)
             style.bold = true;
         if (value == 22)
             style.bold = false;
-        if (value == 39)
+        if (value == 39) {
             style.foreground = Qt::white;
-        style.hasForeground = false;
+            style.hasForeground = false;
+        }
         if (value == 49)
             style.background = Qt::black;
-        if (value >= 30 && value <= 37)
-            style.foreground = indexedColor(value - 30);
-        style.hasForeground = true;
+        if (value >= 30 && value <= 37) {
+            style.foreground = indexedColor(value - 30, palette);
+            style.hasForeground = true;
+        }
         if (value >= 40 && value <= 47)
-            style.background = indexedColor(value - 40);
-        if (value >= 90 && value <= 97)
-            style.foreground = indexedColor(value - 82);
-        style.hasForeground = true;
+            style.background = indexedColor(value - 40, palette);
+        if (value >= 90 && value <= 97) {
+            style.foreground = indexedColor(value - 82, palette);
+            style.hasForeground = true;
+        }
         if (value >= 100 && value <= 107)
-            style.background = indexedColor(value - 92);
+            style.background = indexedColor(value - 92, palette);
         if ((value == 38 || value == 48) && i + 1 < fields.size()) {
             QColor color;
             const int mode = fields[++i].toInt();
@@ -111,12 +118,13 @@ void applySgr(Glyph& style, const QString& params)
             } else if (mode == 5 && i + 1 < fields.size()) {
                 const int index = fields[++i].toInt();
                 if (index >= 0 && index <= 255)
-                    color = indexedColor(index);
+                    color = indexedColor(index, palette);
             }
-            if (color.isValid())
+            if (color.isValid()) {
                 (value == 38 ? style.foreground : style.background) = color;
-            if (value == 38)
-                style.hasForeground = true;
+                if (value == 38)
+                    style.hasForeground = true;
+            }
         }
     }
 }
@@ -141,7 +149,7 @@ std::optional<Overlay> parseOverlay(const QString& params)
     return Overlay{QString::fromUcs4(&c, 1), QColor(values[1], values[2], values[3])};
 }
 
-QList<Cell> parseRow(const QString& text, Glyph& style)
+QList<Cell> parseRow(const QString& text, Glyph& style, Palette palette = Palette::Terrain)
 {
     QList<Cell> cells;
     std::optional<Overlay> overlay;
@@ -150,7 +158,7 @@ QList<Cell> parseRow(const QString& text, Glyph& style)
             const auto match = csi.match(text, i, QRegularExpression::NormalMatch, QRegularExpression::AnchorAtOffsetMatchOption);
             if (match.hasMatch()) {
                 if (match.capturedView(3) == u"m")
-                    applySgr(style, match.captured(1));
+                    applySgr(style, match.captured(1), palette);
                 if (match.capturedView(2) == u"+" && match.capturedView(3) == u"z")
                     overlay = parseOverlay(match.captured(1));
                 i = match.capturedEnd();
@@ -195,29 +203,30 @@ QList<Legend> legendEntries(const QJsonArray& entries, int cols)
     QHash<QPair<int, int>, qsizetype> group;
     QList<Legend> unplaced;
     QHash<qsizetype, QList<QString>> descriptions;
-    QHash<qsizetype, int> colors;
+    QHash<qsizetype, QList<QColor>> groupColors;
     for (const auto& entry : entries) {
         const auto array = entry.toArray();
         const auto object = entry.toObject();
         const QString symbol = entry.isArray() ? array.at(0).toString() : object.value(QStringLiteral("symbol")).toString();
         Glyph style;
-        const auto cells = parseRow(symbol.left(128), style);
+        const auto cells = parseRow(symbol.left(128), style, Palette::Symbol);
         if (cells.isEmpty())
             continue;
         auto glyph = cells.first().glyph;
         if (!glyph.hasForeground)
             glyph.foreground = QColor(190, 190, 190);
-        if (cells.size() != 1 || glyph.width != 1)
+        if (cells.size() != 1 || glyph.width != 1 || glyph.text.toUcs4().size() != 1)
             glyph.text = QStringLiteral("?");
         QString desc = (entry.isArray() ? array.at(1) : object.value(QStringLiteral("desc"))).toString().left(256);
         desc.remove(csi);
         const auto pos = point(entry.isArray() ? array.at(2) : object.value(QStringLiteral("coords")));
-        const QString key = glyph.text + glyph.foreground.name();
+        const QString key = glyph.text + (glyph.hasForeground ? glyph.foreground.name() : QString());
         auto hue = nextHue.find(key);
         if (hue == nextHue.end())
             nextHue.insert(key, 131);
         else {
-            glyph.foreground = QColor::fromHsl(*hue, 255, 128);
+            glyph.foreground = QColor::fromHslF(*hue / 360.0, 1.0, 0.5);
+            glyph.hasForeground = true;
             glyph.background = Qt::black;
             *hue = (*hue + 137) % 360;
         }
@@ -234,13 +243,15 @@ QList<Legend> legendEntries(const QJsonArray& entries, int cols)
         }
         const auto index = *previous;
         auto& names = descriptions[index];
-        if (names.isEmpty())
+        auto& colors = groupColors[index];
+        if (names.isEmpty()) {
             names.append(result[index].description);
-        names.append(desc);
-        if (++colors[index] == 1) {
-            result[index].glyph.background = !result[index].glyph.hasForeground ? QColor(30, 60, 120) : result[index].glyph.foreground;
-            result[index].glyph.foreground = glyph.foreground;
+            if (result[index].glyph.hasForeground)
+                colors.append(result[index].glyph.foreground);
         }
+        names.append(desc);
+        if (glyph.hasForeground && colors.size() < 2)
+            colors.append(glyph.foreground);
     }
     for (auto it = descriptions.cbegin(); it != descriptions.cend(); ++it) {
         QStringList combined;
@@ -253,7 +264,11 @@ QList<Legend> legendEntries(const QJsonArray& entries, int cols)
         QString desc = combined.join(QStringLiteral(", "));
         if (desc.size() > cols / 2)
             desc = desc.left(qMax(0, cols / 2 - 3)) + QStringLiteral("...");
-        result[it.key()].description = desc;
+        auto& entry = result[it.key()];
+        entry.description = desc;
+        const auto& colors = groupColors[it.key()];
+        entry.glyph.background = colors.value(0, QColor(30, 60, 120));
+        entry.glyph.foreground = colors.value(1, QColor(190, 190, 190));
     }
     result.append(unplaced);
     return result;
@@ -500,11 +515,11 @@ void TAtherizMap::paintEvent(QPaintEvent*)
     const auto playerPos = point(mFrame.value(QStringLiteral("pos")));
     Glyph style;
     const QString symbol = mFrame.value(QStringLiteral("symbol")).toString();
-    const auto playerCells = parseRow(symbol, style);
+    const auto playerCells = parseRow(symbol, style, Palette::Symbol);
     std::optional<Glyph> player;
     if (!playerCells.isEmpty()) {
         player = playerCells.first().glyph;
-        if (playerCells.size() != 1 || player->width != 1)
+        if (playerCells.size() != 1 || player->width != 1 || player->text.toUcs4().size() != 1)
             player->text = QStringLiteral("?");
         if (!player->hasForeground)
             player->foreground = Qt::white;

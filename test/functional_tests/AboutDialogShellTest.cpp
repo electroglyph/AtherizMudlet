@@ -206,6 +206,7 @@ private slots:
     {
         auto* pName = mpDialog->findChild<QLabel*>(qsl("aboutName"));
         QVERIFY2(pName, "the dialog has no 'aboutName'");
+        QCOMPARE(pName->text(), qsl("AtherizMudlet"));
         QCOMPARE(pName->font().pointSize(), uiDesign::typeSize(uiDesign::TypeStep::Title));
 
         auto* pVersion = mpDialog->findChild<QLabel*>(qsl("aboutVersion"));
@@ -242,10 +243,10 @@ private slots:
 
         auto* pVersion = mpDialog->findChild<QLabel*>(qsl("aboutVersion"));
         QVERIFY2(pVersion, "the version is not a label - it is still painted onto the picture");
-        // APP_VERSION is not defined for this test; scmVersion is "Mudlet "
+        // APP_VERSION is not defined for this test; scmVersion is "AtherizMudlet "
         // followed by exactly what this label shows
         QVERIFY2(!pVersion->text().isEmpty(), "the version label is empty");
-        QCOMPARE(MudletApp::scmVersion(), qsl("Mudlet %1").arg(pVersion->text()));
+        QCOMPARE(MudletApp::scmVersion(), qsl("AtherizMudlet %1").arg(pVersion->text()));
         QVERIFY2(pVersion->text().endsWith(MudletApp::buildSuffix()), qPrintable(qsl("the version label \"%1\" does not end with this build's own suffix").arg(pVersion->text())));
 
         // Not a second getSplashScreen() call: on 1 April that returns one of

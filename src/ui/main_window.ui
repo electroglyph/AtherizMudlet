@@ -271,10 +271,10 @@
   </action>
   <action name="dactionAbout">
    <property name="text">
-    <string>About Mudlet</string>
+    <string>About AtherizMudlet</string>
    </property>
    <property name="toolTip">
-    <string comment="Tooltip for About Mudlet sub-menu item and main toolbar button (or menu item if an update has changed that control to have a popup menu instead) (Used in multiple places - please ensure all have the same translation).">&lt;p&gt;About Mudlet version, creators, and license.&lt;/p&gt;</string>
+    <string comment="Tooltip for About AtherizMudlet sub-menu item and main toolbar button (or menu item if an update has changed that control to have a popup menu instead) (Used in multiple places - please ensure all have the same translation).">&lt;p&gt;About AtherizMudlet version, creators, and license.&lt;/p&gt;</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::AboutRole</enum>
@@ -486,7 +486,7 @@
   </action>
   <action name="dactionCloseApplication">
    <property name="text">
-    <string>Close Mudlet</string>
+    <string>Close AtherizMudlet</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::QuitRole</enum>

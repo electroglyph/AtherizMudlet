@@ -71,7 +71,7 @@ private slots:
     {
         // Against the independent read of the resource, not against buildSuffix():
         // comparing it with what the implementation itself returns restates the code
-        QCOMPARE(MudletApp::scmVersion(), qsl("Mudlet ") + QString(APP_VERSION) + suffixFromResource());
+        QCOMPARE(MudletApp::scmVersion(), qsl("AtherizMudlet ") + QString(APP_VERSION) + suffixFromResource());
     }
 
     void flagsFollowTheBuild()

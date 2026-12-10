@@ -593,6 +593,9 @@ int main(int argc, char* argv[])
         app->setOverrideCursor(QCursor(Qt::WaitCursor));
     }
     QCoreApplication::setOrganizationName(qsl("Mudlet"));
+    if (app) {
+        QApplication::setApplicationDisplayName(qsl("AtherizMudlet"));
+    }
 
     if (MudletApp::publicTest()) {
         QCoreApplication::setApplicationName(qsl("Mudlet Public Test Build"));
@@ -757,10 +760,10 @@ int main(int argc, char* argv[])
 #if defined(QT_DEBUG)
         texts << appendLF.arg(QCoreApplication::translate("main",
                                                           "%1 %2%3 (with debug symbols, without optimisations)",
-                                                          "%1 is the name of the application like mudlet or Mudlet.exe, %2 is the version number like 3.20 and %3 is a build suffix like -dev")
-                                      .arg(QLatin1String(APP_TARGET), QLatin1String(APP_VERSION), MudletApp::buildSuffix()));
+                                                          "%1 is the application name, AtherizMudlet, %2 is the version number like 3.20 and %3 is a build suffix like -dev")
+                                      .arg(qsl("AtherizMudlet"), QLatin1String(APP_VERSION), MudletApp::buildSuffix()));
 #else  // ! defined(QT_DEBUG)
-        texts << QString::fromStdString(APP_TARGET " " APP_VERSION " " + MudletApp::buildSuffix().toStdString() + " \n");
+        texts << MudletApp::scmVersion() + u'\n';
 #endif // ! defined(QT_DEBUG)
         texts << appendLF.arg(QCoreApplication::translate("main", "Qt libraries %1 (compilation) %2 (runtime)", "%1 and %2 are version numbers").arg(QLatin1String(QT_VERSION_STR), qVersion()));
         // PLACEMARKER: Date-stamp needing annual update
@@ -1209,7 +1212,7 @@ int main(int argc, char* argv[])
 
                     QTextStream out(&desktopFile);
                     out << "[Desktop Entry]\n";
-                    out << "Name=Mudlet\n";
+                    out << "Name=AtherizMudlet\n";
                     out << "Exec=\"" << exePath << "\" %u\n";
                     out << "Type=Application\n";
                     out << "MimeType=x-scheme-handler/telnet;x-scheme-handler/telnets;\n";

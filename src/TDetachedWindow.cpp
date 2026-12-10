@@ -107,7 +107,7 @@ TDetachedWindow::TDetachedWindow(const QString& profileName, TMainConsole* conso
 
     // Set window properties
     //: This is the title of a Mudlet window which was detached from the main Mudlet window, and %1 is the name of the profile.
-    setWindowTitle(tr("Mudlet - %1 (Detached)").arg(profileName));
+    setWindowTitle(tr("AtherizMudlet - %1 (Detached)").arg(profileName));
     setWindowIcon(mudlet::self()->windowIcon());
     setAttribute(Qt::WA_DeleteOnClose);
     setAcceptDrops(true);
@@ -1445,10 +1445,10 @@ void TDetachedWindow::updateWindowTitle()
                 pHost = pHostManager->getHost(mCurrentProfileName);
             }
             //: This is the title of a Mudlet window which was detached from the main Mudlet window, and %1 is the name of the profile.
-            title = tr("Mudlet - %1 (Detached)").arg(mCurrentProfileName);
+            title = tr("AtherizMudlet - %1 (Detached)").arg(mCurrentProfileName);
         } else {
             //: This is the title of a Mudlet window which was detached from the main Mudlet window, but has no profile loaded.
-            title = tr("Mudlet (Detached)");
+            title = tr("AtherizMudlet (Detached)");
         }
 
         if (pHost) {

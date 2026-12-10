@@ -342,7 +342,7 @@ dlgConnectionProfiles::dlgConnectionProfiles(QWidget* parent)
 
     //: Welcome message shown on first launch, focused on starting the tutorial.
     auto Welcome_text_template = tr("<p><center><img src=\"tutorialIcon\"/></center></p>"
-                                    "<p><center><big><b>Welcome to Mudlet!</b></big></center></p>"
+                                    "<p><center><big><b>Welcome to AtherizMudlet!</b></big></center></p>"
                                     "<p><center>Play a short guided adventure to learn<br>"
                                     "how to navigate in games, use triggers, aliases, and scripting.</center></p>"
                                     "<p><center><a href=\"mudlet-tutorial\">Start Tutorial</a></center></p>"
@@ -2213,7 +2213,7 @@ void dlgConnectionProfiles::fillout_form()
         mpStartTutorialButton->setDefault(true);
         mpStartTutorialButton->setFocus();
         //: Window title of the connection dialog while it shows only the first-launch welcome screen
-        setWindowTitle(tr("Welcome to Mudlet"));
+        setWindowTitle(tr("Welcome to AtherizMudlet"));
         if (isVisible()) {
             fitWelcomeMessageToContents();
         } else {

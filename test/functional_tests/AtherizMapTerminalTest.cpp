@@ -119,6 +119,30 @@ private slots:
         QCOMPARE(map.grab().toImage(), original);
     }
 
+    void legendColorsMatchExplicitForegrounds()
+    {
+        TAtherizMap map(nullptr);
+        map.resize(600, 320);
+        map.receive(QStringLiteral("Enable"), {});
+        const auto entry = [](const QString& symbol, const QString& description) {
+            return QJsonArray{symbol, description, QJsonArray{0, 0}};
+        };
+        const auto render = [&](std::initializer_list<QJsonArray> entries) {
+            QJsonArray legend;
+            for (const auto& item : entries)
+                legend.append(item);
+            map.receive(QStringLiteral("Frame"), {{QStringLiteral("map"), QStringLiteral(".")}, {QStringLiteral("legend"), legend}});
+            return map.grab().toImage();
+        };
+        const auto name = QStringLiteral("a");
+        const auto plain = render({entry(QStringLiteral("@"), name)});
+        QVERIFY(plain == render({entry(QStringLiteral("\x1b[49m@"), name)}));
+        QVERIFY(plain == render({entry(QStringLiteral("\x1b[31;39m@"), name)}));
+        const auto grouped = render({entry(QStringLiteral("@"), name), entry(QStringLiteral("\x1b[31m+"), QStringLiteral("b")), entry(QStringLiteral("\x1b[32mX"), QStringLiteral("c"))});
+        QVERIFY(grouped == render({entry(QStringLiteral("\x1b[48;2;128;0;0;38;2;0;128;0m@"), QStringLiteral("a, b, c"))}));
+        QVERIFY(render({entry(QStringLiteral("@\u0301"), name)}) == render({entry(QStringLiteral("?"), name)}));
+    }
+
     void highlightBeforeFramePersistsWhenPlayerMoves()
     {
         TAtherizMap map(nullptr);

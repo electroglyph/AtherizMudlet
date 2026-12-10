@@ -193,7 +193,7 @@ QWidget* dlgAboutDialog::buildArtColumn()
     mudletTitleLabel->setAccessibleName(tr("The Mudlet arch"));
     pColumn->addWidget(mudletTitleLabel);
 
-    auto* pName = new QLabel(qsl("Mudlet"), mpWidget_artColumn);
+    auto* pName = new QLabel(qsl("AtherizMudlet"), mpWidget_artColumn);
     pName->setObjectName(qsl("aboutName"));
     pColumn->addWidget(pName);
 
@@ -285,7 +285,7 @@ QWidget* dlgAboutDialog::buildContentColumn()
     // Translated in the .ui file's context, which the pages' titles were tabs in until the shell took them over,
     // so every language keeps the words it already has
     //: Title of the About window's page about Mudlet itself
-    const QString mudletTitle = QCoreApplication::translate("about_dialog", "Mudlet");
+    const QString mudletTitle = qsl("AtherizMudlet");
     //: Title of the About window's page thanking the people who fund Mudlet
     const QString supportersTitle = QCoreApplication::translate("about_dialog", "Supporters");
     //: Title of the About window's page showing Mudlet's own licence
