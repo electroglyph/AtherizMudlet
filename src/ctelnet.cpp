@@ -56,6 +56,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
@@ -297,6 +298,7 @@ void cTelnet::reset()
     enableNewEnviron = false;
     enableCHARSET = false;
     enableATCP = false;
+    mHiddenEchoCommands.clear();
     enableGMCP = false;
     enableMSSP = false;
     enableMSDP = false;
@@ -4145,6 +4147,7 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
                     raiseProtocolEvent("sysProtocolDisabled", "GMCP");
                 }
 
+                mHiddenEchoCommands.clear();
                 enableGMCP = false;
                 break;
             }
@@ -4171,7 +4174,7 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
                     supportsList += R"(, "External.Discord 1")";
                 }
                 if (mpHost->hasConsoleView()) {
-                    supportsList += R"(, "Atheriz.Map 1")";
+                    supportsList += R"(, "Atheriz.Map 1", "Atheriz.CommandEcho 1")";
                 }
                 supportsList += R"(, "Client.Media 2", "Char.Login 2"])";
                 output += supportsList;
@@ -4392,6 +4395,7 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
                 // GMCP got turned off
                 emit signal_atherizMap(qsl("Disable"), QJsonObject());
                 mAtherizMapActive = false;
+                mHiddenEchoCommands.clear();
                 enableGMCP = false;
                 raiseProtocolEvent("sysProtocolDisabled", "GMCP");
             }
@@ -4571,6 +4575,7 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
                     raiseProtocolEvent("sysProtocolDisabled", "GMCP");
                 }
 
+                mHiddenEchoCommands.clear();
                 enableGMCP = false;
             }
             break;
@@ -4729,6 +4734,7 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
             // GMCP got turned off
             emit signal_atherizMap(qsl("Disable"), QJsonObject());
             mAtherizMapActive = false;
+            mHiddenEchoCommands.clear();
             enableGMCP = false;
             raiseProtocolEvent("sysProtocolDisabled", "GMCP");
         }
@@ -5546,6 +5552,23 @@ void cTelnet::setGMCPVariables(QByteArrayView msg)
         }
     }
 
+    if (enableGMCP && packageMessage == qsl("Atheriz.CommandEcho.Hide")) {
+        const auto payload = QJsonDocument::fromJson(data);
+        if (payload.isArray()) {
+            const auto commands = payload.array();
+            static const QRegularExpression commandName(qsl(R"(\A\S{1,64}\z)"));
+            mHiddenEchoCommands.clear();
+            for (const auto& value : commands) {
+                const QString name = value.toString();
+                if (commandName.match(name).hasMatch()) {
+                    mHiddenEchoCommands.insert(name.toCaseFolded());
+                }
+                if (mHiddenEchoCommands.size() >= 64) {
+                    break;
+                }
+            }
+        }
+    }
     if (enableGMCP && packageMessage.startsWith(qsl("Atheriz.Map."))) {
         const auto payload = QJsonDocument::fromJson(data);
         if (payload.isObject()) {

@@ -2,6 +2,12 @@
 
 This changelog tracks changes made in the AtherizMudlet fork.
 
+## 5.2.1 (2026-12-10)
+
+### Fixed
+
+- Keep typing visible at the Telnet welcome screen. With Atheriz server 0.59.0.1 and GMCP enabled, the server tells AtherizMudlet which submitted commands to omit from the transcript and command history, including `connect`.
+
 ## 5.2.0 (2026-12-10)
 
 ### Added

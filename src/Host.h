@@ -428,6 +428,7 @@ public:
     QList<eventNames::Entry> knownEventNames();
     static QList<eventNames::Entry> eventNameEntries(const QStringList& names);
 
+    bool containsHiddenEchoCommand(const QString& text) const;
     void send(QString cmd, bool wantPrint = true, bool dontExpandAliases = false);
 
     int getHostID() { return mHostID; }

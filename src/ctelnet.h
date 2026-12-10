@@ -36,6 +36,7 @@
 #include <QHostAddress>
 #include <QHostInfo>
 #include <QPointer>
+#include <QSet>
 #include <QStringConverter>
 #include <QStringList>
 #if defined(QT_NO_SSL)
@@ -264,6 +265,8 @@ public:
     void trackMXPElementDetection(const std::string&);
     void sendDiscordHello();
     void sendDiscordGet();
+    bool hasHiddenEchoCommands() const { return enableGMCP && !mHiddenEchoCommands.isEmpty(); }
+    bool hidesCommandEcho(const QString& command) const { return mHiddenEchoCommands.contains(command.toCaseFolded()); }
     void sendAtherizMap(const QByteArray& suffix, const QJsonObject& payload);
     void sendGMCPSupportsAdd(const QString& package);
     void sendGMCPSupportsRemove(const QString& package);
@@ -793,6 +796,7 @@ private:
     bool enableATCP = false;
     bool enableGMCP = false;
     bool mAtherizMapActive = false;
+    QSet<QString> mHiddenEchoCommands;
     bool enableMSSP = false;
     bool enableMSDP = false;
     bool enableMSP = false;

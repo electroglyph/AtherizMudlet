@@ -9,6 +9,7 @@
 #ifndef ATHERIZ_STANDALONE_TEST
 #include "GroupedTest.h"
 #include "ProfileSessionTestHelper.h"
+#include "TCommandLine.h"
 #include "TMainConsole.h"
 #include <QSplitter>
 #endif
@@ -19,6 +20,66 @@ class AtherizMapTerminalTest : public QObject
 
 private slots:
 #ifndef ATHERIZ_STANDALONE_TEST
+    void telnetServerChoosesWhichCommandsStayOutOfTranscriptAndHistory()
+    {
+        if (TestProfile::Session::configCannotBeRedirected()) {
+            QSKIP(TestProfile::Session::configCannotBeRedirectedReason());
+        }
+        TestProfile::Session profile;
+        QVERIFY2(profile.start(qsl("Atheriz-echo-test")), qPrintable(profile.why()));
+        auto* host = profile.host();
+        auto* server = profile.server();
+        auto* console = host->mainConsoleView();
+        TCommandLine* line = console->mpCommandLine;
+        QVERIFY(line);
+        host->mCommandEchoMode = Host::CommandEchoMode::Always;
+        host->mAutoClearCommandLineAfterSend = false;
+        host->mEnableGMCP = true;
+
+        server->sendRaw(QByteArray::fromHex("fffbc9"));
+        QTRY_VERIFY(server->receivedSoFar().contains("Atheriz.CommandEcho 1"));
+        const auto sendPolicy = [server](const QByteArray& names) {
+            server->sendRaw(QByteArray::fromHex("fffac9") + "Atheriz.CommandEcho.Hide " + names + QByteArray::fromHex("fff0"));
+        };
+        const auto submit = [line](const QString& command) {
+            line->setPlainText(command);
+            QTest::keyClick(line, Qt::Key_Return);
+        };
+
+        submit(qsl("connect visible-before-policy"));
+        QTRY_VERIFY(server->receivedSoFar().contains("connect visible-before-policy"));
+        QVERIFY(console->buffer.lineBuffer.join(u'\n').contains(qsl("connect visible-before-policy")));
+
+        sendPolicy(R"(["connect","secretverb"])");
+        QTRY_VERIFY(host->mTelnet.hasHiddenEchoCommands());
+        const QString connect = qsl("CONNECT fake-account test-credential");
+        line->setPlainText(connect);
+        QCOMPARE(line->toPlainText(), connect);
+        QTest::keyClick(line, Qt::Key_Return);
+        QTRY_VERIFY(server->receivedSoFar().contains(connect.toUtf8()));
+        QVERIFY(!console->buffer.lineBuffer.join(u'\n').contains(qsl("test-credential")));
+        QVERIFY(line->toPlainText().isEmpty());
+#if defined(Q_OS_MACOS)
+        QTest::keyClick(line, Qt::Key_Up, Qt::KeypadModifier);
+#else
+        QTest::keyClick(line, Qt::Key_Up);
+#endif
+        QCOMPARE(line->toPlainText(), qsl("connect visible-before-policy"));
+
+        submit(qsl("secretverb other-credential"));
+        QTRY_VERIFY(server->receivedSoFar().contains("secretverb other-credential"));
+        QVERIFY(!console->buffer.lineBuffer.join(u'\n').contains(qsl("other-credential")));
+        submit(qsl("help echo-policy-test"));
+        QTRY_VERIFY(server->receivedSoFar().contains("help echo-policy-test"));
+        QVERIFY(console->buffer.lineBuffer.join(u'\n').contains(qsl("help echo-policy-test")));
+
+        sendPolicy("[]");
+        QTRY_VERIFY(!host->mTelnet.hasHiddenEchoCommands());
+        submit(qsl("connect visible-after-clearing"));
+        QTRY_VERIFY(server->receivedSoFar().contains("connect visible-after-clearing"));
+        QVERIFY(console->buffer.lineBuffer.join(u'\n').contains(qsl("connect visible-after-clearing")));
+    }
+
     void telnetNegotiationShowsPaneAndDraggingResizesBothTerminals()
     {
         if (TestProfile::Session::configCannotBeRedirected()) {

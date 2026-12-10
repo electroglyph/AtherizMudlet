@@ -2790,6 +2790,21 @@ QPair<QString, QString> Host::getSearchEngine()
     return qMakePair(qsl("Google"), mSearchEngineData.value(qsl("Google")));
 }
 
+bool Host::containsHiddenEchoCommand(const QString& text) const
+{
+    if (!mTelnet.hasHiddenEchoCommands()) {
+        return false;
+    }
+    static const QRegularExpression firstWord(qsl(R"(^\s*(\S+))"));
+    const auto hidesEcho = [this](const QString& command) {
+        return mTelnet.hidesCommandEcho(firstWord.match(command).captured(1));
+    };
+    if (mCommandSeparator.isEmpty()) {
+        return hidesEcho(text);
+    }
+    return std::ranges::any_of(text.split(mCommandSeparator), hidesEcho);
+}
+
 // cmd is UTF-16BE encoded here, but will be transcoded to Server's one by
 // cTelnet::sendData(...) call:
 void Host::send(QString cmd, bool wantPrint, bool dontExpandAliases)
@@ -2812,7 +2827,7 @@ void Host::send(QString cmd, bool wantPrint, bool dontExpandAliases)
         break;
     }
 
-    if (shouldPrint && !mIsRemoteEchoingActive) {
+    if (shouldPrint && !mIsRemoteEchoingActive && !containsHiddenEchoCommand(cmd)) {
         if (!cmd.isEmpty() || !mUSE_IRE_DRIVER_BUGFIX || mUSE_FORCE_LF_AFTER_PROMPT) {
             // used to print the terminal <LF> that terminates a telnet command
             // this is important to get the cursor position right
