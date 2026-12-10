@@ -1,5 +1,6 @@
 #include "TAtherizMap.h"
 
+#include <QFontDatabase>
 #include <QFontInfo>
 #include <QFontMetrics>
 #include <QImage>
@@ -214,42 +215,56 @@ private slots:
 
     void glyphsJoinAtCellBoundaries()
     {
-        TAtherizMap map(nullptr);
-        QCOMPARE(QFontInfo(map.font()).family(), QStringLiteral("Kreative Square"));
-        const QFontMetrics metrics(map.font());
-        map.resize(metrics.horizontalAdvance(u'M') * 3, metrics.height() * 3);
-        map.receive(QStringLiteral("Enable"), {});
-
-        for (const QChar glyph : {u'═', u'║', u'\uF201', u'█', u'⬛'}) {
-            const QString row(3, glyph);
-            map.receive(QStringLiteral("Frame"), {{QStringLiteral("map"), row + u'\n' + row + u'\n' + row}, {QStringLiteral("show_legend"), false}});
-            const QImage image = map.grab().toImage();
-            QVERIFY(!image.isNull());
-            const bool vertical = glyph == u'║';
-            const int along = vertical ? image.height() : image.width();
-            const int across = vertical ? image.width() : image.height();
-            const auto pixel = [&](int offset, int band) {
-                return (vertical ? image.pixelColor(band, offset) : image.pixelColor(offset, band)).red();
-            };
-            int brightest = 0;
-            for (int band = 1; band < across - 1; ++band) {
-                const int expected = (glyph == u'█' || glyph == u'⬛') ? 255 : pixel(along / 2, band);
-                brightest = qMax(brightest, expected);
-                for (int offset = 1; offset < along - 1; ++offset) {
-                    QVERIFY2(qAbs(pixel(offset, band) - expected) <= 2, qPrintable(QStringLiteral("U+%1 at offset %2, band %3").arg(int(glyph.unicode()), 4, 16, u'0').arg(offset).arg(band)));
-                }
+        for (const auto& family : {QStringLiteral("Kreative Square"), QStringLiteral("DejaVu Sans Mono")}) {
+            TAtherizMap map(nullptr);
+            const bool square = family == QStringLiteral("Kreative Square");
+            if (!square && !QFontDatabase::families().contains(family))
+                continue;
+            if (!square) {
+                QFont selected = map.font();
+                selected.setFamily(family);
+                map.setFont(selected);
             }
-            QVERIFY(brightest > 128);
-        }
+            QCOMPARE(QFontInfo(map.font()).family(), family);
+            const QFontMetrics metrics(map.font());
+            map.resize(metrics.horizontalAdvance(u'M') * 3, metrics.height() * 3);
+            map.receive(QStringLiteral("Enable"), {});
 
-        map.receive(QStringLiteral("Frame"), {{QStringLiteral("map"), QStringLiteral("║║║\n║║║\n║║║")}, {QStringLiteral("show_legend"), false}});
-        const auto normal = map.grab().toImage();
-        map.receive(QStringLiteral("Frame"), {{QStringLiteral("map"), QStringLiteral("\x1b[1m║║║\n║║║\n║║║")}, {QStringLiteral("show_legend"), false}});
-        const auto bold = map.grab().toImage();
-        QVERIFY(normal != bold);
-        for (int y = 1; y < bold.height() - 1; ++y) {
-            for (int x = 1; x < bold.width() - 1; ++x)
-                QVERIFY(qAbs(bold.pixelColor(x, y).red() - bold.pixelColor(x, bold.height() / 2).red()) <= 2);
+            QString glyphs = QStringLiteral("═║█");
+            if (square)
+                glyphs += QStringLiteral("\uF201⬛");
+            for (const QChar glyph : std::as_const(glyphs)) {
+                const QString row(3, glyph);
+                map.receive(QStringLiteral("Frame"), {{QStringLiteral("map"), row + u'\n' + row + u'\n' + row}, {QStringLiteral("show_legend"), false}});
+                const QImage image = map.grab().toImage();
+                QVERIFY(!image.isNull());
+                const bool vertical = glyph == u'║';
+                const int along = vertical ? image.height() : image.width();
+                const int across = vertical ? image.width() : image.height();
+                const auto pixel = [&](int offset, int band) {
+                    return (vertical ? image.pixelColor(band, offset) : image.pixelColor(offset, band)).red();
+                };
+                int brightest = 0;
+                for (int band = 1; band < across - 1; ++band) {
+                    const int expected = (glyph == u'█' || glyph == u'⬛') ? 255 : pixel(along / 2, band);
+                    brightest = qMax(brightest, expected);
+                    for (int offset = 1; offset < along - 1; ++offset) {
+                        QVERIFY2(qAbs(pixel(offset, band) - expected) <= 2, qPrintable(QStringLiteral("U+%1 at offset %2, band %3").arg(int(glyph.unicode()), 4, 16, u'0').arg(offset).arg(band)));
+                    }
+                }
+                QVERIFY(brightest > 128);
+            }
+
+            map.receive(QStringLiteral("Frame"), {{QStringLiteral("map"), QStringLiteral("║║║\n║║║\n║║║")}, {QStringLiteral("show_legend"), false}});
+            const auto normal = map.grab().toImage();
+            map.receive(QStringLiteral("Frame"), {{QStringLiteral("map"), QStringLiteral("\x1b[1m║║║\n║║║\n║║║")}, {QStringLiteral("show_legend"), false}});
+            const auto bold = map.grab().toImage();
+            if (square)
+                QVERIFY(normal != bold);
+            for (int y = 1; y < bold.height() - 1; ++y) {
+                for (int x = 1; x < bold.width() - 1; ++x)
+                    QVERIFY(qAbs(bold.pixelColor(x, y).red() - bold.pixelColor(x, bold.height() / 2).red()) <= 2);
+            }
         }
     }
 

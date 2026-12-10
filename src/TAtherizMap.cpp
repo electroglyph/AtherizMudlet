@@ -613,18 +613,15 @@ void TAtherizMap::paintEvent(QPaintEvent*)
     QFont bold = normal;
     bold.setBold(true);
 
-    // Read the outlines at the font's design size to keep edge coordinates exact.
-    constexpr int outlineSize = 720;
+    // Use design units so rounding at the display size cannot shift a stroke off the cell edge.
+    const int designSize = qRound(QRawFont::fromFont(normal).unitsPerEm());
     QFont outlineFont = normal;
-    outlineFont.setPixelSize(outlineSize);
+    outlineFont.setPixelSize(qMax(1, designSize));
     outlineFont.setHintingPreference(QFont::PreferNoHinting);
-    const QRawFont face = QRawFont::fromFont(outlineFont);
-    const bool useOutlines = face.familyName() == QStringLiteral("Kreative Square");
-    // Kreative Square has one weight, and Qt's outline API omits synthetic bold.
-    QPainterPathStroker embolden;
-    embolden.setWidth(outlineSize / 24.0);
-    embolden.setJoinStyle(Qt::MiterJoin);
-
+    const QRawFont regularFace = QRawFont::fromFont(outlineFont);
+    const QFontMetricsF designMetrics(outlineFont);
+    const qreal columnWidth = designMetrics.horizontalAdvance(u'M');
+    const qreal rowHeight = designMetrics.height();
     const auto toDevice = painter.deviceTransform();
     const auto fromDevice = toDevice.inverted();
     // Snap both cells to the same device pixel at their shared boundary.
@@ -638,24 +635,42 @@ void TAtherizMap::paintEvent(QPaintEvent*)
         auto* path = cache.object(text);
         if (!path) {
             std::optional<QPainterPath> outline;
+            QFont glyphFont = outlineFont;
+            QRawFont face = regularFace;
+            bool syntheticBold = false;
+            if (isBold) {
+                glyphFont.setBold(true);
+                face = QRawFont::fromFont(glyphFont);
+                syntheticBold = face.styleName() == regularFace.styleName();
+                if (syntheticBold) {
+                    face = regularFace;
+                    glyphFont = outlineFont;
+                }
+            }
             const auto glyphs = face.glyphIndexesForString(text);
-            if (useOutlines && !glyphs.isEmpty() && !glyphs.contains(0)) {
+            if (designSize > 0 && columnWidth > 0 && rowHeight > 0 && !glyphs.isEmpty() && !glyphs.contains(0)) {
                 if (glyphs.size() == 1) {
                     // Qt text shaping can substitute emoji even when the map font supplies the glyph.
-                    outline = face.pathForGlyph(glyphs.first()).translated(0, face.ascent());
+                    outline = face.pathForGlyph(glyphs.first()).translated(0, designMetrics.ascent());
                 } else {
                     outline.emplace();
                     outline->setFillRule(Qt::WindingFill);
-                    outline->addText(QPointF(0, face.ascent()), outlineFont, text);
+                    outline->addText(QPointF(0, designMetrics.ascent()), glyphFont, text);
                 }
-                if (isBold)
+                if (outline->isEmpty() && !text.trimmed().isEmpty())
+                    outline.reset();
+                else if (syntheticBold) {
+                    QPainterPathStroker embolden;
+                    embolden.setWidth(designSize / 24.0);
+                    embolden.setJoinStyle(Qt::MiterJoin);
                     *outline = outline->united(embolden.createStroke(*outline));
+                }
             }
             path = new std::optional<QPainterPath>(std::move(outline));
             cache.insert(text, path);
         }
         if (*path) {
-            const QTransform transform(cell.width() / (columns * outlineSize), 0, 0, cell.height() / outlineSize, cell.x(), cell.y());
+            const QTransform transform(cell.width() / (columns * columnWidth), 0, 0, cell.height() / rowHeight, cell.x(), cell.y());
             painter.fillPath(transform.map(**path), color);
         } else {
             painter.setFont(isBold ? bold : normal);
