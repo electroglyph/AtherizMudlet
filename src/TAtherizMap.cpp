@@ -2,11 +2,15 @@
 
 #include <QEvent>
 #include <QFontDatabase>
+#include <QHash>
 #include <QJsonArray>
 #include <QMap>
 #include <QPainter>
+#include <QPainterPath>
+#include <QRawFont>
 #include <QRegularExpression>
 #include <QTimer>
+#include <QTransform>
 
 #include <algorithm>
 #include <optional>
@@ -599,23 +603,76 @@ void TAtherizMap::paintEvent(QPaintEvent*)
     }
 
     const auto size = cellSize();
-    const QFont normal = font();
-    const int baseline = QFontMetrics(normal).ascent();
+    const auto displayFont = font();
+    const int baseline = QFontMetrics(displayFont).ascent();
+    QFont normal = displayFont;
+    normal.setBold(false);
+    QFont bold = normal;
+    bold.setBold(true);
+
+    // Read the outlines at the font's design size to keep edge coordinates exact.
+    constexpr int outlineSize = 720;
+    QFont outlineFont = normal;
+    outlineFont.setPixelSize(outlineSize);
+    outlineFont.setHintingPreference(QFont::PreferNoHinting);
+    const QRawFont face = QRawFont::fromFont(outlineFont);
+    const bool useOutlines = face.familyName() == QStringLiteral("Kreative Square");
+    // Kreative Square has one weight, and Qt's outline API omits synthetic bold.
+    QPainterPathStroker embolden;
+    embolden.setWidth(outlineSize / 24.0);
+    embolden.setJoinStyle(Qt::MiterJoin);
+    QHash<QString, std::optional<QPainterPath>> outlines;
+    QHash<QString, std::optional<QPainterPath>> boldOutlines;
+
+    const auto toDevice = painter.deviceTransform();
+    const auto fromDevice = toDevice.inverted();
+    // Snap both cells to the same device pixel at their shared boundary.
+    const auto snap = [&](const QPointF& point) {
+        return fromDevice.map(QPointF(toDevice.map(point).toPoint()));
+    };
+    painter.setRenderHint(QPainter::Antialiasing);
+
+    const auto paintGlyph = [&](const QString& text, const QColor& color, const QRectF& cell, int columns, bool isBold) {
+        auto& cache = isBold ? boldOutlines : outlines;
+        auto path = cache.constFind(text);
+        if (path == cache.cend()) {
+            std::optional<QPainterPath> outline;
+            const auto glyphs = face.glyphIndexesForString(text);
+            if (useOutlines && !glyphs.isEmpty() && !glyphs.contains(0)) {
+                if (glyphs.size() == 1) {
+                    // Qt text shaping can substitute emoji even when the map font supplies the glyph.
+                    outline = face.pathForGlyph(glyphs.first()).translated(0, face.ascent());
+                } else {
+                    outline.emplace();
+                    outline->setFillRule(Qt::WindingFill);
+                    outline->addText(QPointF(0, face.ascent()), outlineFont, text);
+                }
+                if (isBold)
+                    *outline = outline->united(embolden.createStroke(*outline));
+            }
+            path = cache.insert(text, outline);
+        }
+        if (*path) {
+            const QTransform transform(cell.width() / (columns * outlineSize), 0, 0, cell.height() / outlineSize, cell.x(), cell.y());
+            painter.fillPath(transform.map(**path), color);
+        } else {
+            painter.setFont(isBold ? bold : normal);
+            painter.setPen(color);
+            painter.drawText(cell.topLeft() + QPointF(0, baseline), text);
+        }
+    };
+
     auto paintRow = [&](const QList<Cell>& row, int x, int y, bool legendRow = false) {
         for (const auto& cell : row) {
-            const QRect rect(x * size.width(), y * size.height(), cell.glyph.width * size.width(), size.height());
+            const auto topLeft = snap(QPointF(x * size.width(), y * size.height()));
+            const auto bottomRight = snap(QPointF((x + cell.glyph.width) * size.width(), (y + 1) * size.height()));
+            const QRectF rect(topLeft, bottomRight);
             painter.fillRect(rect, cell.glyph.background);
             painter.save();
             painter.setClipRect(rect);
-            QFont base = normal;
-            base.setBold(cell.glyph.bold);
-            painter.setFont(base);
-            painter.setPen(legendRow ? QColor(190, 190, 190) : cell.glyph.foreground);
-            painter.drawText(rect.topLeft() + QPoint(0, baseline), cell.glyph.text);
+            paintGlyph(cell.glyph.text, legendRow ? QColor(190, 190, 190) : cell.glyph.foreground, rect, cell.glyph.width, cell.glyph.bold);
             if (cell.overlay) {
-                painter.setFont(normal);
-                painter.setPen(cell.overlay->color);
-                painter.drawText(rect.topLeft() + QPoint(0, baseline), cell.overlay->text);
+                paintGlyph(cell.overlay->text, cell.overlay->color, rect, cell.glyph.width, displayFont.bold());
             }
             painter.restore();
             x += cell.glyph.width;

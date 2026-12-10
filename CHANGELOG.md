@@ -2,6 +2,12 @@
 
 This changelog tracks changes made in the AtherizMudlet fork.
 
+## 5.2.4 (2026-12-10)
+
+### Fixed
+
+- Eliminate seams between adjoining Kreative Square glyphs in the Atheriz map, including at fractional display scaling. Use the bundled font’s glyphs when Qt would otherwise substitute emoji.
+
 ## 5.2.3 (2026-12-10)
 
 ### Fixed
