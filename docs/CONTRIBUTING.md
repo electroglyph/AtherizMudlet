@@ -66,36 +66,6 @@ To put an AI agent to work on Mudlet quality - test coverage, fuzzing, performan
 
 All code must be compatible with Mudlet's license.
 
-### Signed-off-by and Developer Certificate of Origin
-
-AI agents MUST NOT add Signed-off-by tags. The human submitter is responsible for:
-
-* Reviewing all AI-generated code and testing it (Mudlet developers should not be the first ones testing the PR code)
-* Ensuring compliance with licensing requirements
-* Adding their own Signed-off-by tag
-* Taking full responsibility for the contribution
-
-### Attribution
-
-When AI tools contribute to Mudlet development, proper attribution
-helps track the evolving role of AI in the development process.
-Contributions should include an Assisted-by tag in the following format:
-
-```
-Assisted-by: AGENT_NAME:MODEL_VERSION
-```
-
-Where:
-
-* `AGENT_NAME` is the name of the AI tool or framework
-* `MODEL_VERSION` is the specific model version used
-
-Example:
-
-```
-Assisted-by: Claude:claude-4.6-opus
-```
-
 ### C++
 
 Style conventions:

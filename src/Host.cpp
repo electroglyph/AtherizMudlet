@@ -7126,6 +7126,7 @@ void Host::setAdvertiseScreenReader(const bool state)
     // rather than of a value that no longer holds:
     mTelnet.sendInfoNewEnvironValue(qsl("SCREEN_READER"));
     mTelnet.sendInfoNewEnvironValue(qsl("MTTS"));
+    emit mTelnet.signal_atherizReaderChanged(state);
     raiseSettingChangedEvent(qsl("advertiseScreenReader"), state);
 }
 

@@ -678,6 +678,19 @@ void cTelnet::sendDiscordGet()
     socketOutRaw(data);
 }
 
+void cTelnet::sendAtherizMap(const QByteArray& suffix, const QJsonObject& payload)
+{
+    if (!enableGMCP || !mAtherizMapActive) {
+        return;
+    }
+    const QByteArray data = QByteArrayLiteral("Atheriz.Map.") + suffix + ' ' + QJsonDocument(payload).toJson(QJsonDocument::Compact);
+    std::string frame{TN_IAC, TN_SB, static_cast<char>(OPT_GMCP)};
+    frame += escapeIac(data.toStdString());
+    frame += TN_IAC;
+    frame += TN_SE;
+    socketOutRaw(frame);
+}
+
 void cTelnet::sendGMCPSupportsAdd(const QString& package)
 {
     if (!enableGMCP) {
@@ -1522,6 +1535,7 @@ void cTelnet::noteConnectionMade()
 
 void cTelnet::announceConnection()
 {
+    mAtherizMapActive = false;
     mTypedCommandNotSentReported = false;
     mpHost->mLuaInterpreter.call(qsl("onConnect"), QString());
     mConnectionTimer.start();
@@ -4156,6 +4170,9 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
                 if (mpHost->mDiscordMode == Host::DiscordShowGameDetails && Discord::self()->libraryLoaded()) {
                     supportsList += R"(, "External.Discord 1")";
                 }
+                if (mpHost->hasConsoleView()) {
+                    supportsList += R"(, "Atheriz.Map 1")";
+                }
                 supportsList += R"(, "Client.Media 2", "Char.Login 2"])";
                 output += supportsList;
             }
@@ -4373,6 +4390,8 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
 
             if (option == OPT_GMCP) {
                 // GMCP got turned off
+                emit signal_atherizMap(qsl("Disable"), QJsonObject());
+                mAtherizMapActive = false;
                 enableGMCP = false;
                 raiseProtocolEvent("sysProtocolDisabled", "GMCP");
             }
@@ -4708,6 +4727,8 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
 
         if (option == OPT_GMCP) {
             // GMCP got turned off
+            emit signal_atherizMap(qsl("Disable"), QJsonObject());
+            mAtherizMapActive = false;
             enableGMCP = false;
             raiseProtocolEvent("sysProtocolDisabled", "GMCP");
         }
@@ -5525,6 +5546,17 @@ void cTelnet::setGMCPVariables(QByteArrayView msg)
         }
     }
 
+    if (enableGMCP && packageMessage.startsWith(qsl("Atheriz.Map."))) {
+        const auto payload = QJsonDocument::fromJson(data);
+        if (payload.isObject()) {
+            const QString message = packageMessage.mid(12);
+            if (!mAtherizMapActive && mpHost->hasConsoleView() && (message == qsl("Enable") || message == qsl("Frame"))) {
+                mAtherizMapActive = true;
+                sendAtherizMap(QByteArrayLiteral("Reader"), QJsonObject{{qsl("enabled"), mpHost->mAdvertiseScreenReader}});
+            }
+            emit signal_atherizMap(message, payload.object());
+        }
+    }
     mpHost->mLuaInterpreter.setGMCPTable(packageMessage, loginToken ? QByteArrayLiteral("{}") : data);
 
     // A game that brings its own interface can decline the built-in starter UI

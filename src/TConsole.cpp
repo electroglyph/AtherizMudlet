@@ -31,6 +31,8 @@
 #include "ctelnet.h"
 #include "Host.h"
 #include "HostManager.h"
+#include "GripSplitter.h"
+#include "TAtherizMap.h"
 #include "TCommandLine.h"
 #include "TDebug.h"
 #include "TDockWidget.h"
@@ -64,6 +66,7 @@
 #include <QResizeEvent>
 #include <QScrollBar>
 #include <QSettings>
+#include <QSplitterHandle>
 #include <QShortcut>
 #include <QSplitter>
 #include <QStyleOptionSlider>
@@ -721,6 +724,16 @@ TConsole::TConsole(Host* pH, const QString& name, const ConsoleType type, QWidge
     layoutLayer2->addWidget(mpButtonMainLayer);
     layoutLayer2->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(layer);
+    if (mType == MainConsole) {
+        connect(&mpHost->mTelnet, &cTelnet::signal_atherizMap, this, [this, layout](const QString& message, const QJsonObject& payload) {
+            if (!mpAtherizMap && (message == qsl("Enable") || message == qsl("Frame") || message == qsl("Background"))) {
+                createAtherizMap(layout);
+            }
+            if (mpAtherizMap) {
+                mpAtherizMap->receive(message, payload);
+            }
+        });
+    }
     layerCommandLine->setAutoFillBackground(true);
 
     if (mType == CentralDebugConsole) {
@@ -1933,6 +1946,63 @@ void TConsole::setCmdVisible(bool isVisible)
     }
 }
 
+void TConsole::createAtherizMap(QLayout* layout)
+{
+    auto* pSplit = new uiDesign::GripSplitter(Qt::Horizontal, mpMainDisplay);
+    auto* pMap = new TAtherizMap(nullptr);
+    mpAtherizMap = pMap;
+    delete layout->replaceWidget(layer, pSplit);
+    pSplit->setObjectName(qsl("atherizTerminalSplitter"));
+    pSplit->setHandleWidth(5);
+    pSplit->setOpaqueResize(true);
+    pSplit->setChildrenCollapsible(false);
+    pSplit->addWidget(layer);
+    pSplit->addWidget(pMap);
+    pSplit->setStretchFactor(0, 1);
+    pSplit->setStretchFactor(1, 1);
+    //: Accessible name for the handle separating the game and map terminals.
+    pSplit->handle(1)->setAccessibleName(tr("Resize terminal panes"));
+    pMap->hide();
+    const QString key = qsl("atherizMapDivider/%1").arg(QString::fromLatin1(mpHost->getName().toUtf8().toHex()));
+    pMap->visibilityChanged = [this, pSplit, pMap, pTranscript = layer, key](bool visible) {
+        pTranscript->setMinimumWidth(visible ? 50 : 0);
+        pMap->setMinimumWidth(visible ? 50 : 0);
+        QTimer::singleShot(0, pSplit, [this, pSplit, pMap, key] {
+            refreshView();
+            if (pMap->isHidden()) {
+                return;
+            }
+            const auto* pSettings = MudletApp::getQSettings();
+            const double saved = pSettings ? pSettings->value(key, 50).toDouble() : 50;
+            const double ratio = saved > 5 && saved < 95 ? saved : 50;
+            const int available = qMax(0, pSplit->width() - pSplit->handleWidth());
+            const int minimum = qMin(50, available / 2);
+            const int left = qBound(minimum, qRound(pSplit->width() * ratio / 100), available - minimum);
+            pSplit->setSizes({left, available - left});
+            refreshView();
+        });
+    };
+    connect(pSplit, &QSplitter::splitterMoved, pMap, [this, pSplit, pMap, key](int, int) {
+        if (!pMap->isVisible() || pSplit->width() <= 0) {
+            return;
+        }
+        mUpperPane->forceUpdate();
+        mLowerPane->forceUpdate();
+        if (auto* pSettings = MudletApp::getQSettings()) {
+            pSettings->setValue(key, qRound(10000.0 * pSplit->sizes().first() / pSplit->width()) / 100.0);
+        }
+    });
+    pMap->sizeChanged = [this](QSize size) {
+        mpHost->mTelnet.sendAtherizMap(QByteArrayLiteral("Size"), QJsonObject{{qsl("cols"), size.width()}, {qsl("rows"), size.height()}});
+    };
+    pMap->setReaderMode(mpHost->mAdvertiseScreenReader);
+    connect(&mpHost->mTelnet, &cTelnet::signal_connected, pMap, &TAtherizMap::reset);
+    connect(&mpHost->mTelnet, &cTelnet::signal_atherizReaderChanged, pMap, [this, pMap](bool enabled) {
+        pMap->setReaderMode(enabled);
+        mpHost->mTelnet.sendAtherizMap(QByteArrayLiteral("Reader"), QJsonObject{{qsl("enabled"), enabled}});
+    });
+}
+
 void TConsole::refreshView() const
 {
     mUpperPane->setFont(font());
@@ -1965,8 +2035,17 @@ void TConsole::setFont(const QFont& newFont, const bool forceChange)
 {
     TFontAttributes newFontDetails(newFont);
     if (forceChange || (mDisplayFontDetails != newFontDetails)) {
+        const QFont oldFont = font();
         mDisplayFontDetails = newFontDetails;
         QWidget::setFont(newFont);
+        if (mType == MainConsole) {
+            if (auto* pMap = mpAtherizMap) {
+                QFont mapFont = pMap->font();
+                const int change = QFontMetrics(newFont).height() - QFontMetrics(oldFont).height();
+                mapFont.setPixelSize(qMax(1, mapFont.pixelSize() + change));
+                pMap->setFont(mapFont);
+            }
+        }
         // Update associated TCommandLine's:
         if (mType & (MainConsole | SubConsole | UserWindow)) {
             if (mpHost->mainConsoleView()) {

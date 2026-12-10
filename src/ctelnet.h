@@ -264,6 +264,7 @@ public:
     void trackMXPElementDetection(const std::string&);
     void sendDiscordHello();
     void sendDiscordGet();
+    void sendAtherizMap(const QByteArray& suffix, const QJsonObject& payload);
     void sendGMCPSupportsAdd(const QString& package);
     void sendGMCPSupportsRemove(const QString& package);
     QString decodeOption(const unsigned char) const;
@@ -361,6 +362,8 @@ public slots:
 signals:
     // Intended to signal status changes for other parts of application
     void signal_connecting(Host*);
+    void signal_atherizMap(const QString& message, const QJsonObject& payload);
+    void signal_atherizReaderChanged(bool enabled);
     void signal_connected(Host*);
     void signal_disconnected(Host*);
     // A connect called off while its address was being looked up: neither of the two above follows its signal_connecting
@@ -789,6 +792,7 @@ private:
     bool enableCHARSET = false;
     bool enableATCP = false;
     bool enableGMCP = false;
+    bool mAtherizMapActive = false;
     bool enableMSSP = false;
     bool enableMSDP = false;
     bool enableMSP = false;

@@ -66,6 +66,8 @@ class dlgNotepad;
 
 
 // QWidget stays first so moc sees the QObject base.
+class TAtherizMap;
+
 class TConsole : public QWidget, public TPrintSink, public TDebug::Sink
 {
     Q_OBJECT
@@ -252,6 +254,8 @@ public:
     TTextEdit* mLowerPane = nullptr;
 
     QToolButton* emergencyStop = nullptr;
+    void createAtherizMap(QLayout* layout);
+    TAtherizMap* mpAtherizMap = nullptr;
     QWidget* layer = nullptr;
     QWidget* layerCommandLine = nullptr;
     QHBoxLayout* layoutLayer2 = nullptr;

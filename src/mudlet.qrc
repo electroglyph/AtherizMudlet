@@ -1,5 +1,7 @@
 <RCC>
     <qresource prefix="/">
+        <file>fonts/KreativeSquare.ttf</file>
+        <file>fonts/KreativeSquare-OFL.txt</file>
         <file alias="materiaMagicaIcon">icons/logo_mm-120x30px-verticalBlackBgd.png</file>
         <file alias="translation-stats.json">../translations/translated/translation-stats.json</file>
         <file>app-build.txt</file>

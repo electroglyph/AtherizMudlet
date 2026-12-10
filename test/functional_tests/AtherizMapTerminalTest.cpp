@@ -1,0 +1,183 @@
+#include "TAtherizMap.h"
+
+#include <QFontInfo>
+#include <QFontMetrics>
+#include <QImage>
+#include <QJsonArray>
+#include <QtTest>
+
+#ifndef ATHERIZ_STANDALONE_TEST
+#include "GroupedTest.h"
+#include "ProfileSessionTestHelper.h"
+#include "TMainConsole.h"
+#include <QSplitter>
+#endif
+
+class AtherizMapTerminalTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+#ifndef ATHERIZ_STANDALONE_TEST
+    void telnetNegotiationShowsPaneAndDraggingResizesBothTerminals()
+    {
+        if (TestProfile::Session::configCannotBeRedirected()) {
+            QSKIP(TestProfile::Session::configCannotBeRedirectedReason());
+        }
+        TestProfile::Session profile;
+        QVERIFY2(profile.start(qsl("Atheriz-map-test")), qPrintable(profile.why()));
+        auto* host = profile.host();
+        auto* server = profile.server();
+        mudlet::self()->resize(1200, 800);
+        mudlet::self()->show();
+        const auto findSplit = [host] {
+            return host->mainConsoleView()->findChild<QSplitter*>(qsl("atherizTerminalSplitter"));
+        };
+        QVERIFY(!findSplit());
+
+        host->mEnableGMCP = true;
+        server->sendRaw(QByteArray::fromHex("fffbc9"));
+        QTRY_VERIFY(server->receivedSoFar().contains("Atheriz.Map 1"));
+        const QByteArray enable = QByteArray::fromHex("fffac9") + "Atheriz.Map.Enable {}" + QByteArray::fromHex("fff0");
+        server->sendRaw(enable.left(8));
+        QVERIFY(!findSplit());
+        server->sendRaw(enable.mid(8));
+        QTRY_VERIFY(findSplit());
+        auto* split = findSplit();
+        auto* right = split->widget(1);
+        QTRY_VERIFY(right->isVisible());
+        QTRY_VERIFY(server->receivedSoFar().contains("Atheriz.Map.Size"));
+        const QByteArray frame = QByteArray::fromHex("fffac9") + "Atheriz.Map.Frame {\"map\":\"O\",\"symbol\":\"+\",\"pos\":[0,0],\"show_legend\":false}" + QByteArray::fromHex("fff0");
+        QSignalSpy mapMessages(&host->mTelnet, &cTelnet::signal_atherizMap);
+        server->sendRaw(frame.left(frame.size() - 3));
+        QCoreApplication::processEvents();
+        QCOMPARE(mapMessages.size(), 0);
+        server->sendRaw(frame.right(3));
+        QTRY_COMPARE(mapMessages.size(), 1);
+        QVERIFY(host->mLuaInterpreter.compileAndExecuteScript(qsl("assert(gmcp.Atheriz.Map.Frame.map == 'O')")));
+        bool painted = false;
+        const auto image = right->grab().toImage();
+        for (int y = 0; y < image.height() && !painted; ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                painted |= image.pixelColor(x, y).value() > 100;
+            }
+        }
+        QVERIFY(painted);
+        QTRY_VERIFY(split->sizes().first() > 150);
+        QTRY_VERIFY(split->sizes().last() > 150);
+        const auto initial = split->sizes();
+
+        auto* handle = split->handle(1);
+        const QPoint middle = handle->rect().center();
+        QTest::mousePress(handle, Qt::LeftButton, Qt::NoModifier, middle);
+        QTest::mouseMove(handle, middle + QPoint(70, 0));
+        QTRY_VERIFY(split->sizes().first() > initial.first());
+        QVERIFY(split->sizes().last() < initial.last());
+        QTest::mouseRelease(handle, Qt::LeftButton, Qt::NoModifier, handle->rect().center());
+        const auto moved = split->sizes();
+        server->sendRaw(QByteArray::fromHex("fffac9") + "Atheriz.Map.Disable {}" + QByteArray::fromHex("fff0"));
+        QTRY_VERIFY(right->isHidden());
+        server->sendRaw(enable);
+        QTRY_COMPARE(split->sizes(), moved);
+    }
+#endif
+
+    void replacesAndClearsOverlayOnColoredTerrain()
+    {
+        TAtherizMap map(nullptr);
+        QCOMPARE(QFontInfo(map.font()).family(), QStringLiteral("Kreative Square"));
+        const QFontMetrics metrics(map.font());
+        map.resize(metrics.horizontalAdvance(u'M') * 5, metrics.height() * 3);
+        map.receive(QStringLiteral("Enable"), {});
+        const QString base = QStringLiteral("\x1b[38;2;0;0;255;48;2;20;30;40mO");
+        QJsonObject frame{{QStringLiteral("show_legend"), false}, {QStringLiteral("map"), base}};
+        map.receive(QStringLiteral("Frame"), frame);
+        const QImage original = map.grab().toImage();
+        QVERIFY(!original.isNull());
+
+        frame[QStringLiteral("map")] = QStringLiteral("\x1b[>43;255;0;0+z") + base;
+        map.receive(QStringLiteral("Frame"), frame);
+        const auto withPlus = map.grab().toImage();
+        bool red = false;
+        bool blue = false;
+        bool unchangedBackground = false;
+        for (int y = 0; y < withPlus.height(); ++y) {
+            for (int x = 0; x < withPlus.width(); ++x) {
+                const QColor ink = withPlus.pixelColor(x, y);
+                red |= ink.red() > 120 && ink.red() > ink.blue();
+                blue |= ink.blue() > 120 && ink.blue() > ink.red();
+                unchangedBackground |= ink == QColor(20, 30, 40) && ink == original.pixelColor(x, y);
+            }
+        }
+        QVERIFY(red);
+        QVERIFY(blue);
+        QVERIFY(unchangedBackground);
+        QVERIFY(withPlus != original);
+
+        frame[QStringLiteral("map")] = base;
+        map.receive(QStringLiteral("Frame"), frame);
+        QCOMPARE(map.grab().toImage(), original);
+    }
+
+    void highlightBeforeFramePersistsWhenPlayerMoves()
+    {
+        TAtherizMap map(nullptr);
+        const QFontMetrics metrics(map.font());
+        const QSize cell(metrics.horizontalAdvance(u'M'), metrics.height());
+        map.resize(cell.width() * 20, cell.height() * 6);
+        map.receive(QStringLiteral("Enable"), {});
+        map.receive(QStringLiteral("Background"),
+                    {{QStringLiteral("background"), QJsonObject{{QStringLiteral("color"), QJsonArray{1, 2, 3}}, {QStringLiteral("coords"), QJsonArray{QJsonArray{11, 20}}}}}});
+        map.receive(QStringLiteral("Frame"),
+                    {{QStringLiteral("map"), QStringLiteral("\x1b[38;2;25;50;75mabc\x1b[0m\ndef")},
+                     {QStringLiteral("min_x"), 10},
+                     {QStringLiteral("max_y"), 20},
+                     {QStringLiteral("pos"), QJsonArray{1, 0}},
+                     {QStringLiteral("symbol"), QStringLiteral("\x1b[38;2;100;101;102m@\x1b[0m")},
+                     {QStringLiteral("show_legend"), false}});
+
+        const auto first = map.grab().toImage();
+        const QRect oldCell(9 * cell.width(), 2 * cell.height(), cell.width(), cell.height());
+        const QRect newCell(8 * cell.width(), 3 * cell.height(), cell.width(), cell.height());
+        const auto region = [&first](QRect rect) {
+            const qreal scale = first.devicePixelRatio();
+            return QRect(rect.topLeft() * scale, rect.size() * scale);
+        };
+        QCOMPARE(first.pixelColor(region(oldCell).topLeft()), QColor(1, 2, 3));
+        map.receive(QStringLiteral("Position"), {{QStringLiteral("pos"), QJsonArray{0, 1}}});
+        const auto moved = map.grab().toImage();
+        QCOMPARE(moved.pixelColor(region(oldCell).topLeft()), QColor(1, 2, 3));
+        QVERIFY(first.copy(region(oldCell)) != moved.copy(region(oldCell)));
+        QVERIFY(first.copy(region(newCell)) != moved.copy(region(newCell)));
+    }
+
+    void readerModeRetainsServerVisibilityAndGridSize()
+    {
+        TAtherizMap map(nullptr);
+        const QFontMetrics metrics(map.font());
+        map.resize(metrics.horizontalAdvance(u'M') * 20, metrics.height() * 6);
+        map.hide();
+        QList<QSize> sizes;
+        map.sizeChanged = [&sizes](QSize size) {
+            sizes.append(size);
+        };
+        map.setReaderMode(true);
+        map.receive(QStringLiteral("Enable"), {});
+        QVERIFY(map.isHidden());
+        QVERIFY(sizes.isEmpty());
+        map.setReaderMode(false);
+        QTRY_COMPARE(sizes.size(), 1);
+        QCOMPARE(sizes.first(), QSize(20, 5));
+        map.receive(QStringLiteral("GetSize"), {});
+        QCOMPARE(sizes.size(), 2);
+        map.receive(QStringLiteral("Disable"), {});
+        QVERIFY(map.isHidden());
+    }
+};
+
+#include "AtherizMapTerminalTest.moc"
+#ifdef ATHERIZ_STANDALONE_TEST
+QTEST_MAIN(AtherizMapTerminalTest)
+#else
+MUDLET_GROUPED_TEST_MAIN(AtherizMapTerminalTest)
+#endif
