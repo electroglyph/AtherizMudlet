@@ -526,7 +526,7 @@ void TAtherizMap::paintEvent(QPaintEvent*)
     }
     auto legendItems = entries;
     if (player)
-        legendItems.prepend({*player, QStringLiteral("You"), {}});
+        legendItems.prepend({*player, QStringLiteral("you"), {}});
     const auto legend = buildLegend(mFrame, legendItems, grid);
     const int reserved = legend.isEmpty() ? 0 : legend.size() + 1;
     const int availableRows = qMax(1, grid.height() - reserved);
