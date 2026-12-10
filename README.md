@@ -6,6 +6,8 @@ The map uses the Atheriz web client's Kreative Square font and layered glyphs, s
 
 Connect to the server's Telnet port with GMCP enabled in your Mudlet profile. The server must support `Atheriz.Map 1`. Commands, game text, and map updates all travel over the same connection.
 
+On servers that advertise a command list over GMCP, typing the start of a command shows the suggested ending in the input line. Press Tab or Right Arrow to accept it. Enter sends what you have typed.
+
 <h1 align="center">
   <br>
   <a href="https://github.com/Mudlet/Mudlet"><img src="https://github.com/Mudlet/artwork/blob/master/mudlet_main_256px.png?raw=true" alt="Mudlet"></a>

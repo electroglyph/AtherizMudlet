@@ -2,6 +2,12 @@
 
 This changelog tracks changes made in the AtherizMudlet fork.
 
+## 5.2.3 (2026-12-10)
+
+### Fixed
+
+- Show an inline hint for the first matching server command as you type. Press Tab or Right Arrow to accept the hint. Enter sends only the text in the input.
+
 ## 5.2.2 (2026-12-10)
 
 ### Added

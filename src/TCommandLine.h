@@ -118,6 +118,8 @@ public slots:
 
 private:
     bool event(QEvent*) override;
+    QString commandPreviewSuffix() const;
+    void paintEvent(QPaintEvent*) override;
     void resizeEvent(QResizeEvent*) override;
     void changeEvent(QEvent*) override;
     void mousePressEvent(QMouseEvent*) override;

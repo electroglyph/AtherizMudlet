@@ -299,7 +299,7 @@ void cTelnet::reset()
     enableCHARSET = false;
     enableATCP = false;
     mHiddenEchoCommands.clear();
-    mCommandCompletions.clear();
+    setCommandCompletions({});
     enableGMCP = false;
     enableMSSP = false;
     enableMSDP = false;
@@ -4149,7 +4149,7 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
                 }
 
                 mHiddenEchoCommands.clear();
-                mCommandCompletions.clear();
+                setCommandCompletions({});
                 enableGMCP = false;
                 break;
             }
@@ -4398,7 +4398,7 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
                 emit signal_atherizMap(qsl("Disable"), QJsonObject());
                 mAtherizMapActive = false;
                 mHiddenEchoCommands.clear();
-                mCommandCompletions.clear();
+                setCommandCompletions({});
                 enableGMCP = false;
                 raiseProtocolEvent("sysProtocolDisabled", "GMCP");
             }
@@ -4579,7 +4579,7 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
                 }
 
                 mHiddenEchoCommands.clear();
-                mCommandCompletions.clear();
+                setCommandCompletions({});
                 enableGMCP = false;
             }
             break;
@@ -4739,7 +4739,7 @@ void cTelnet::processTelnetCommand(const std::string& telnetCommand)
             emit signal_atherizMap(qsl("Disable"), QJsonObject());
             mAtherizMapActive = false;
             mHiddenEchoCommands.clear();
-            mCommandCompletions.clear();
+            setCommandCompletions({});
             enableGMCP = false;
             raiseProtocolEvent("sysProtocolDisabled", "GMCP");
         }
@@ -5446,6 +5446,14 @@ static bool onlyWhitespace(QByteArrayView utf8)
     return true;
 }
 
+void cTelnet::setCommandCompletions(QStringList commands)
+{
+    if (commands != mCommandCompletions) {
+        mCommandCompletions = std::move(commands);
+        emit commandCompletionsChanged();
+    }
+}
+
 void cTelnet::setGMCPVariables(QByteArrayView msg)
 {
     // JSON (and thus the GMCP data) is always utf8. Lua must get the bytes
@@ -5571,7 +5579,7 @@ void cTelnet::setGMCPVariables(QByteArrayView msg)
                     }
                 }
             }
-            mCommandCompletions = std::move(commands);
+            setCommandCompletions(std::move(commands));
         }
     }
     if (enableGMCP && packageMessage == qsl("Atheriz.CommandEcho.Hide")) {

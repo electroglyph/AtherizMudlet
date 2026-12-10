@@ -46,8 +46,27 @@ private slots:
             return line->toPlainText();
         };
 
+        mudlet::self()->show();
+        line->setFocus();
+        QTest::keyClicks(line, "zzv");
+        const auto previewPixels = [line] {
+            const auto caret = line->cursorRect();
+            const QRect suffix(caret.right() + 2, caret.top(), 60, caret.height());
+            return line->viewport()->grab(suffix).toImage();
+        };
+        const auto blank = previewPixels();
         sendList(R"(["zzverbfirst","zzverbsecond","bad word"])");
         QTRY_COMPARE(host->mTelnet.commandCompletions(), QStringList({qsl("zzverbfirst"), qsl("zzverbsecond")}));
+        QTRY_VERIFY(previewPixels() != blank);
+        QCOMPARE(line->toPlainText(), qsl("zzv"));
+        line->selectAll();
+        QTest::keyClick(line, Qt::Key_Right);
+        QCOMPARE(line->toPlainText(), qsl("zzv"));
+        QTest::keyClick(line, Qt::Key_Left);
+        QTest::keyClick(line, Qt::Key_Right);
+        QCOMPARE(line->toPlainText(), qsl("zzv"));
+        QTest::keyClick(line, Qt::Key_Right);
+        QCOMPARE(line->toPlainText(), qsl("zzverbfirst"));
         QCOMPARE(complete(qsl("  ZZVERB")), qsl("  zzverbfirst"));
         QTest::keyClick(line, Qt::Key_Tab);
         QCOMPARE(line->toPlainText(), qsl("  zzverbsecond"));
@@ -59,6 +78,12 @@ private slots:
         sendList(R"(["zzverbnew"])");
         QTRY_COMPARE(host->mTelnet.commandCompletions(), QStringList({qsl("zzverbnew")}));
         QCOMPARE(complete(qsl("zzverb")), qsl("zzverbnew"));
+        line->clear();
+        QTest::keyClicks(line, "zzv");
+        QTRY_VERIFY(previewPixels() != blank);
+        QTest::keyClick(line, Qt::Key_Return);
+        QTRY_VERIFY(server->receivedSoFar().contains("zzv\r\n"));
+        QVERIFY(!server->receivedSoFar().contains("zzverbnew"));
         server->sendRaw(QByteArray::fromHex("fffcc9"));
         QTRY_VERIFY(host->mTelnet.commandCompletions().isEmpty());
         QCOMPARE(complete(qsl("zzverb")), qsl("zzverbpackage"));

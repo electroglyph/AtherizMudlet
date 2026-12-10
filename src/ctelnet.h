@@ -367,6 +367,7 @@ signals:
     // Intended to signal status changes for other parts of application
     void signal_connecting(Host*);
     void signal_atherizMap(const QString& message, const QJsonObject& payload);
+    void commandCompletionsChanged();
     void signal_atherizReaderChanged(bool enabled);
     void signal_connected(Host*);
     void signal_disconnected(Host*);
@@ -798,6 +799,7 @@ private:
     bool enableGMCP = false;
     bool mAtherizMapActive = false;
     QSet<QString> mHiddenEchoCommands;
+    void setCommandCompletions(QStringList);
     QStringList mCommandCompletions;
     bool enableMSSP = false;
     bool enableMSDP = false;

@@ -48,6 +48,7 @@ public:
     tabComplete(const QString& line, bool forward, TBuffer& recent, const QSet<QString>& suggestions, const QSet<QString>& blacklist, const QStringList& commandVerbs = {});
     // What the line shows, once set to what was completed: the next edit is told against it
     void setShownLine(const QString& line) { mShownLine = line; }
+    bool cyclingTabFor(const QString& line) const { return !mUserKeptOnTyping && !mTabTyped.isEmpty() && mShownLine == line; }
     const QString& shownLine() const { return mShownLine; }
     // The line changed by any other key, so the next Tab completes what it now holds; true if it differs from what was
     // last shown
